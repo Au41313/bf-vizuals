@@ -139,8 +139,8 @@ local function createToggle(text, order, callback, initialState)
 	corner.CornerRadius = UDim.new(0, 8)
 	corner.Parent = btn
 
-	btn.MouseButton1Click:Connect(function()
-		state = not state
+	local function setVisualState(newState)
+		state = newState
 		if state then
 			btn.Text = text .. ": ВКЛ"
 			btn.BackgroundColor3 = Color3.fromRGB(55, 165, 95)
@@ -150,10 +150,14 @@ local function createToggle(text, order, callback, initialState)
 			btn.BackgroundColor3 = Color3.fromRGB(36, 36, 46)
 			btn.TextColor3 = Color3.fromRGB(220, 220, 230)
 		end
+	end
+
+	btn.MouseButton1Click:Connect(function()
+		setVisualState(not state)
 		callback(state)
 	end)
 
-	return btn
+	return btn, setVisualState
 end
 
 -- ==========================================
@@ -727,10 +731,10 @@ local closePlayersBtn = Instance.new("TextButton")
 closePlayersBtn.Size = UDim2.new(0, 24, 0, 24)
 closePlayersBtn.Position = UDim2.new(1, -30, 0, 7)
 closePlayersBtn.BackgroundColor3 = Color3.fromRGB(55, 38, 42)
-closePlayersBtn.Text = "×"
+closePlayersBtn.Text = "x"
 closePlayersBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
 closePlayersBtn.Font = Enum.Font.GothamBold
-closePlayersBtn.TextSize = 15
+closePlayersBtn.TextSize = 14
 closePlayersBtn.Parent = pwTopBar
 
 local closeCorner = Instance.new("UICorner")
@@ -790,10 +794,10 @@ local scCloseBtn = Instance.new("TextButton")
 scCloseBtn.Size = UDim2.new(0, 22, 0, 22)
 scCloseBtn.Position = UDim2.new(1, -28, 0, 7)
 scCloseBtn.BackgroundColor3 = Color3.fromRGB(50, 38, 42)
-scCloseBtn.Text = "×"
+scCloseBtn.Text = "x"
 scCloseBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
 scCloseBtn.Font = Enum.Font.GothamBold
-scCloseBtn.TextSize = 14
+scCloseBtn.TextSize = 13
 scCloseBtn.Parent = selectedCard
 
 local scCloseCorner = Instance.new("UICorner")
@@ -835,10 +839,10 @@ for idx, col in ipairs(espColors) do
 	cBtn.Size = UDim2.new(0.18, 0, 1, 0)
 	cBtn.Position = UDim2.new((idx - 1) * 0.205, 0, 0, 0)
 	cBtn.BackgroundColor3 = col
-	cBtn.Text = (idx == selectedColorIndex) and "✓" or ""
+	cBtn.Text = (idx == selectedColorIndex) and "+" or ""
 	cBtn.TextColor3 = Color3.fromRGB(15, 15, 20)
 	cBtn.Font = Enum.Font.GothamBold
-	cBtn.TextSize = 13
+	cBtn.TextSize = 14
 	cBtn.Parent = colorRow
 
 	local cCorner = Instance.new("UICorner")
@@ -862,7 +866,7 @@ local trackBtnCorner = Instance.new("UICorner")
 trackBtnCorner.CornerRadius = UDim.new(0, 7)
 trackBtnCorner.Parent = trackToggleBtn
 
--- Состояние ESP и трекинга стрелочек
+-- Состояние ESP и трекинга стрелочек (без квадратиков: простой символ ">" / "->" в надежном шрифте)
 local currentTargetPlayer = nil
 local espHighlights = {}
 local espFolder = Instance.new("Folder")
@@ -874,14 +878,14 @@ local arrowFolder = Instance.new("Folder")
 arrowFolder.Name = "BFVizualsArrows"
 arrowFolder.Parent = Workspace
 
-local ARROW_COUNT = 8
+local ARROW_COUNT = 7
 local arrowParts = {}
 local arrowLabels = {}
 
 for i = 1, ARROW_COUNT do
 	local part = Instance.new("Part")
 	part.Name = "ArrowStep_" .. i
-	part.Size = Vector3.new(0.5, 0.5, 0.5)
+	part.Size = Vector3.new(0.4, 0.4, 0.4)
 	part.Transparency = 1
 	part.Anchored = true
 	part.CanCollide = false
@@ -890,18 +894,18 @@ for i = 1, ARROW_COUNT do
 	part.Parent = arrowFolder
 
 	local bGui = Instance.new("BillboardGui")
-	bGui.Size = UDim2.new(0, 46, 0, 46)
+	bGui.Size = UDim2.new(0, 44, 0, 30)
 	bGui.AlwaysOnTop = true
 	bGui.Parent = part
 
 	local lbl = Instance.new("TextLabel")
 	lbl.Size = UDim2.new(1, 0, 1, 0)
 	lbl.BackgroundTransparency = 1
-	lbl.Text = "➤"
-	lbl.TextColor3 = Color3.fromRGB(255, 205, 55)
-	lbl.TextStrokeTransparency = 0.2
-	lbl.Font = Enum.Font.GothamBold
-	lbl.TextSize = 26
+	lbl.Text = ">>"
+	lbl.TextColor3 = espColors[selectedColorIndex]
+	lbl.TextStrokeTransparency = 0.15
+	lbl.Font = Enum.Font.ArialBold
+	lbl.TextSize = 20
 	lbl.Parent = bGui
 
 	arrowParts[i] = part
@@ -964,7 +968,7 @@ local function refreshSelectedCardUI()
 	trackToggleBtn.BackgroundColor3 = trackEnabled and Color3.fromRGB(55, 165, 95) or Color3.fromRGB(38, 38, 50)
 
 	for idx, col in ipairs(espColors) do
-		colorButtons[idx].Text = (col == activeCol) and "✓" or ""
+		colorButtons[idx].Text = (col == activeCol) and "+" or ""
 	end
 end
 
@@ -1102,7 +1106,7 @@ Players.PlayerRemoving:Connect(function(plr)
 	end
 end)
 
-local playersWinBtn = createToggle("Окно игроков", 8, function(enabled)
+local _, setPlayersWinBtnState = createToggle("Окно игроков", 8, function(enabled)
 	playersWindow.Visible = enabled
 	if not enabled then
 		selectedCard.Visible = false
@@ -1112,9 +1116,7 @@ end, true)
 closePlayersBtn.MouseButton1Click:Connect(function()
 	playersWindow.Visible = false
 	selectedCard.Visible = false
-	playersWinBtn.Text = "Окно игроков: ВЫКЛ"
-	playersWinBtn.BackgroundColor3 = Color3.fromRGB(36, 36, 46)
-	playersWinBtn.TextColor3 = Color3.fromRGB(220, 220, 230)
+	setPlayersWinBtnState(false)
 end)
 
 -- ==========================================
