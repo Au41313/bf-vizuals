@@ -23,7 +23,7 @@ local function safeSetFFlag(flagName, value)
 end
 
 -- 1. Создаём главное окно
-local FULL_HEIGHT = 336
+local FULL_HEIGHT = 374
 
 local screenGui = Instance.new("ScreenGui")
 screenGui.Name = "BFVizualsHub"
@@ -149,7 +149,7 @@ end
 -- ЛОГИКА ФУНКЦИЙ
 -- ==========================================
 
--- 1. Убрать туман (No Fog — точечное удержание без лагов)
+-- 1. Убрать туман (No Fog)
 local noFogActive = false
 local savedAtm = {}
 local fogConnections = {}
@@ -459,7 +459,52 @@ createToggle("Убрать тени (FPS)", 5, function(enabled)
 	Lighting.GlobalShadows = not enabled
 end)
 
--- 6. FastFlags (4 уровня)
+-- 6. PvP+ (убирает объекты без коллизии, не трогая игроков)
+local pvpPlusActive = false
+local savedNonCollidable = {}
+
+local function isPlayerCharacterPart(obj)
+	for _, plr in ipairs(Players:GetPlayers()) do
+		if plr.Character and obj:IsDescendantOf(plr.Character) then
+			return true
+		end
+	end
+	return false
+end
+
+local function hideIfNonCollidable(obj)
+	if not pvpPlusActive then return end
+	if obj:IsA("BasePart") and not obj:IsA("Terrain") then
+		if obj.CanCollide == false and not isPlayerCharacterPart(obj) then
+			if savedNonCollidable[obj] == nil then
+				savedNonCollidable[obj] = obj.Transparency
+			end
+			obj.Transparency = 1
+		end
+	end
+end
+
+local function restoreNonCollidable()
+	for obj, origTransparency in pairs(savedNonCollidable) do
+		if obj and obj.Parent then
+			obj.Transparency = origTransparency
+		end
+	end
+	table.clear(savedNonCollidable)
+end
+
+createToggle("PvP+ (Без non-collidable)", 6, function(enabled)
+	pvpPlusActive = enabled
+	if enabled then
+		for _, obj in ipairs(Workspace:GetDescendants()) do
+			hideIfNonCollidable(obj)
+		end
+	else
+		restoreNonCollidable()
+	end
+end)
+
+-- 7. FastFlags (4 уровня)
 local fflagLevel = 1
 local savedFFlagVisuals = {}
 local savedShadowsState = Lighting.GlobalShadows
@@ -568,7 +613,7 @@ local function applyFastFlagLevel(level)
 end
 
 local fflagBox = Instance.new("Frame")
-fflagBox.LayoutOrder = 6
+fflagBox.LayoutOrder = 7
 fflagBox.Size = UDim2.new(1, 0, 0, 56)
 fflagBox.BackgroundColor3 = Color3.fromRGB(32, 32, 42)
 fflagBox.BorderSizePixel = 0
@@ -629,6 +674,10 @@ Workspace.DescendantAdded:Connect(function(obj)
 		obj.Enabled = false
 	elseif zone6Active then
 		processZone6Object(obj)
+	end
+
+	if pvpPlusActive then
+		hideIfNonCollidable(obj)
 	end
 
 	if fflagLevel == 4 then
