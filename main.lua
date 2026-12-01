@@ -13,6 +13,14 @@ if targetParent:FindFirstChild("BFVizualsHub") then
 	targetParent:FindFirstChild("BFVizualsHub"):Destroy()
 end
 
+if Workspace:FindFirstChild("BFVizuals_ESP_Folder") then
+	Workspace:FindFirstChild("BFVizuals_ESP_Folder"):Destroy()
+end
+
+if Workspace:FindFirstChild("BFVizualsArrows") then
+	Workspace:FindFirstChild("BFVizualsArrows"):Destroy()
+end
+
 pcall(function()
 	RunService:UnbindFromRenderStep("BFVizualsAntiShake")
 end)
@@ -806,13 +814,12 @@ local espBtnCorner = Instance.new("UICorner")
 espBtnCorner.CornerRadius = UDim.new(0, 7)
 espBtnCorner.Parent = espToggleBtn
 
--- Палитра цветов ESP
 local espColors = {
-	Color3.fromRGB(255, 65, 65),   -- Красный
-	Color3.fromRGB(65, 185, 255),  -- Голубой
-	Color3.fromRGB(70, 225, 115),  -- Зелёный
-	Color3.fromRGB(255, 205, 55),  -- Жёлтый
-	Color3.fromRGB(190, 85, 255)   -- Фиолетовый
+	Color3.fromRGB(255, 65, 65),
+	Color3.fromRGB(65, 185, 255),
+	Color3.fromRGB(70, 225, 115),
+	Color3.fromRGB(255, 205, 55),
+	Color3.fromRGB(190, 85, 255)
 }
 local selectedColorIndex = 1
 
@@ -857,7 +864,11 @@ trackBtnCorner.Parent = trackToggleBtn
 
 -- Состояние ESP и трекинга стрелочек
 local currentTargetPlayer = nil
-local espHighlights = {} -- [Player] = {Highlight = ..., Color = ...}
+local espHighlights = {}
+local espFolder = Instance.new("Folder")
+espFolder.Name = "BFVizuals_ESP_Folder"
+espFolder.Parent = Workspace
+
 local trackEnabled = false
 local arrowFolder = Instance.new("Folder")
 arrowFolder.Name = "BFVizualsArrows"
@@ -915,24 +926,25 @@ end
 
 local function applyEspForPlayer(plr, enabled, color)
 	if not plr or plr == localPlayer then return end
+	removeEspForPlayer(plr)
+
 	if enabled then
-		removeEspForPlayer(plr)
+		local char = plr.Character
 		local hl = Instance.new("Highlight")
-		hl.Name = "BFVizuals_ESP_" .. plr.Name
-		hl.Adornee = plr.Character
+		hl.Name = "ESP_" .. plr.Name
+		hl.Adornee = char
 		hl.FillColor = color
-		hl.FillTransparency = 0.65
+		hl.FillTransparency = 0.55
 		hl.OutlineColor = color
 		hl.OutlineTransparency = 0
 		hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-		hl.Parent = targetParent
+		hl.Enabled = (char ~= nil)
+		hl.Parent = espFolder
 
 		espHighlights[plr] = {
 			Highlight = hl,
 			Color = color
 		}
-	else
-		removeEspForPlayer(plr)
 	end
 end
 
@@ -966,7 +978,7 @@ end)
 for idx, col in ipairs(espColors) do
 	colorButtons[idx].MouseButton1Click:Connect(function()
 		selectedColorIndex = idx
-		for i, lbl in ipairs(arrowLabels) do
+		for _, lbl in ipairs(arrowLabels) do
 			lbl.TextColor3 = col
 		end
 		if currentTargetPlayer and espHighlights[currentTargetPlayer] then
@@ -1053,8 +1065,18 @@ local function rebuildPlayerRow(plr)
 	end)
 
 	plr.CharacterAdded:Connect(function(newChar)
-		if espHighlights[plr] then
-			espHighlights[plr].Highlight.Adornee = newChar
+		local data = espHighlights[plr]
+		if data and data.Highlight and data.Highlight.Parent then
+			data.Highlight.Adornee = newChar
+			data.Highlight.Enabled = true
+		end
+	end)
+
+	plr.CharacterRemoving:Connect(function()
+		local data = espHighlights[plr]
+		if data and data.Highlight and data.Highlight.Parent then
+			data.Highlight.Enabled = false
+			data.Highlight.Adornee = nil
 		end
 	end)
 
@@ -1080,7 +1102,6 @@ Players.PlayerRemoving:Connect(function(plr)
 	end
 end)
 
--- Кнопка открытия/скрытия окна игроков в главном меню
 local playersWinBtn = createToggle("Окно игроков", 8, function(enabled)
 	playersWindow.Visible = enabled
 	if not enabled then
@@ -1184,7 +1205,6 @@ RunService.RenderStepped:Connect(function(dt)
 		Lighting.ClockTime = 14
 	end
 
-	-- Обновление пути из стрелочек до выбранного игрока
 	if trackEnabled and currentTargetPlayer and currentTargetPlayer.Character then
 		local myRoot = localPlayer.Character and localPlayer.Character:FindFirstChild("HumanoidRootPart")
 		local targetRoot = currentTargetPlayer.Character:FindFirstChild("HumanoidRootPart")
