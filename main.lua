@@ -166,29 +166,6 @@ local function createToggle(text, order, callback, initialState, parentContainer
 	return btn, setVisualState
 end
 
-local function createActionButton(text, order, callback, parentContainer)
-	local container = parentContainer or contentFrame
-	local btn = Instance.new("TextButton")
-	btn.LayoutOrder = order
-	btn.Size = UDim2.new(1, 0, 0, 34)
-	btn.BackgroundColor3 = Color3.fromRGB(48, 38, 64)
-	btn.Text = text
-	btn.TextColor3 = Color3.fromRGB(245, 235, 255)
-	btn.Font = Enum.Font.GothamBold
-	btn.TextSize = 13
-	btn.Parent = container
-
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 8)
-	corner.Parent = btn
-
-	btn.MouseButton1Click:Connect(function()
-		callback()
-	end)
-
-	return btn
-end
-
 -- ==========================================
 -- ЛОГИКА ОСНОВНЫХ ФУНКЦИЙ
 -- ==========================================
@@ -713,18 +690,13 @@ for lvl = 1, 4 do
 end
 
 -- ==========================================
--- 2. REDZ / REDZ V2 МОДУЛЬ + FAST CLICKS (R15) + РАН (10000М) + NO SKILL COOLDOWN
+-- 2. REDZ / REDZ V2 МОДУЛЬ (AUTO HAKI, KEN, WALK ON WATER, NOCLIP, ANTI-AFK)
 -- ==========================================
 local autoHakiActive = false
 local autoKenActive = false
 local walkOnWaterActive = false
 local noClipActive = false
 local antiAfkActive = false
-local fastClicksActive = false
-local noSkillCooldownActive = false
-
-local FAST_CLICK_RADIUS = 65
-local LAUNCH_HEIGHT_STUDS = 10000
 
 local waterWalkPart = Instance.new("Part")
 waterWalkPart.Name = "BFVizualsWaterWalkPart"
@@ -759,93 +731,9 @@ local function triggerObservationHaki()
 	end)
 end
 
-local function clearCooldownsOnContainer(container)
-	if not container then return end
-	for _, obj in ipairs(container:GetDescendants()) do
-		local nameLower = obj.Name:lower()
-		if obj:IsA("NumberValue") or obj:IsA("IntValue") then
-			if nameLower:find("cooldown") or nameLower:find("cd") or nameLower:find("delay") or nameLower:find("debounce") then
-				pcall(function()
-					obj.Value = 0
-				end)
-			end
-		elseif obj:IsA("BoolValue") then
-			if nameLower:find("cooldown") or nameLower:find("cd") or nameLower:find("debounce") then
-				pcall(function()
-					obj.Value = false
-				end)
-			end
-		end
-	end
-	for attrName, _ in pairs(container:GetAttributes()) do
-		local attrLower = tostring(attrName):lower()
-		if attrLower:find("cooldown") or attrLower:find("cd") or attrLower:find("delay") or attrLower:find("debounce") then
-			pcall(function()
-				container:SetAttribute(attrName, 0)
-			end)
-		end
-	end
-end
-
-local function applyNoSkillCooldown()
-	local char = localPlayer.Character
-	if char then
-		clearCooldownsOnContainer(char)
-		local tool = char:FindFirstChildOfClass("Tool")
-		if tool then
-			clearCooldownsOnContainer(tool)
-		end
-	end
-	local backpack = localPlayer:FindFirstChild("Backpack")
-	if backpack then
-		for _, item in ipairs(backpack:GetChildren()) do
-			if item:IsA("Tool") then
-				clearCooldownsOnContainer(item)
-			end
-		end
-	end
-end
-
-local function performFastClickR15()
-	local char = localPlayer.Character
-	local hum = char and char:FindFirstChildOfClass("Humanoid")
-	local root = char and char:FindFirstChild("HumanoidRootPart")
-	if not char or not hum or not root or hum.Health <= 0 then return end
-
-	local tool = char:FindFirstChildOfClass("Tool")
-	if tool then
-		pcall(function()
-			tool:Activate()
-		end)
-	end
-
-	pcall(function()
-		local cam = Workspace.CurrentCamera
-		local vp = cam and cam.ViewportSize or Vector2.new(1280, 720)
-		local center = Vector2.new(vp.X * 0.5, vp.Y * 0.5)
-		local cf = cam and cam.CFrame or CFrame.new()
-		VirtualUser:Button1Down(center, cf)
-		VirtualUser:Button1Up(center, cf)
-	end)
-end
-
-local function launchCharacterUp10000m()
-	local char = localPlayer.Character
-	local root = char and char:FindFirstChild("HumanoidRootPart")
-	local hum = char and char:FindFirstChildOfClass("Humanoid")
-	if not root then return end
-
-	if hum then
-		hum:ChangeState(Enum.HumanoidStateType.Jumping)
-	end
-
-	root.AssemblyLinearVelocity = Vector3.new(root.AssemblyLinearVelocity.X, 0, root.AssemblyLinearVelocity.Z)
-	root.CFrame = root.CFrame + Vector3.new(0, LAUNCH_HEIGHT_STUDS, 0)
-end
-
 local redzWindow = Instance.new("Frame")
 redzWindow.Name = "RedzHubWindow"
-redzWindow.Size = UDim2.new(0, 240, 0, 366)
+redzWindow.Size = UDim2.new(0, 240, 0, 250)
 redzWindow.Position = UDim2.new(0, 25, 0.5, 232)
 redzWindow.BackgroundColor3 = Color3.fromRGB(22, 22, 28)
 redzWindow.BorderSizePixel = 0
@@ -909,32 +797,17 @@ rwLayout.Padding = UDim.new(0, 5)
 rwLayout.SortOrder = Enum.SortOrder.LayoutOrder
 rwLayout.Parent = rwContent
 
-createToggle("Fast Clicks R15 (R:" .. tostring(FAST_CLICK_RADIUS) .. ")", 1, function(enabled)
-	fastClicksActive = enabled
-end, false, rwContent)
-
-createActionButton("Ран (+10000м вверх)", 2, function()
-	launchCharacterUp10000m()
-end, rwContent)
-
-createToggle("No Skill Cooldown", 3, function(enabled)
-	noSkillCooldownActive = enabled
-	if enabled then
-		applyNoSkillCooldown()
-	end
-end, false, rwContent)
-
-createToggle("Auto Buso Haki", 4, function(enabled)
+createToggle("Auto Buso Haki", 1, function(enabled)
 	autoHakiActive = enabled
 	if enabled then triggerBusoHaki() end
 end, false, rwContent)
 
-createToggle("Auto Ken Haki", 5, function(enabled)
+createToggle("Auto Ken Haki", 2, function(enabled)
 	autoKenActive = enabled
 	if enabled then triggerObservationHaki() end
 end, false, rwContent)
 
-createToggle("Walk on Water", 6, function(enabled)
+createToggle("Walk on Water", 3, function(enabled)
 	walkOnWaterActive = enabled
 	if not enabled then
 		waterWalkPart.CanCollide = false
@@ -942,11 +815,11 @@ createToggle("Walk on Water", 6, function(enabled)
 	end
 end, false, rwContent)
 
-createToggle("No Clip (Сквозь стены)", 7, function(enabled)
+createToggle("No Clip (Сквозь стены)", 4, function(enabled)
 	noClipActive = enabled
 end, false, rwContent)
 
-createToggle("Anti-AFK", 8, function(enabled)
+createToggle("Anti-AFK", 5, function(enabled)
 	antiAfkActive = enabled
 end, false, rwContent)
 
@@ -1087,7 +960,7 @@ scCloseBtn.Parent = selectedCard
 
 local scCloseCorner = Instance.new("UICorner")
 scCloseCorner.CornerRadius = UDim.new(0, 6)
-scCloseBtn.Parent = scCloseBtn
+scCloseCorner.Parent = scCloseBtn
 
 local espToggleBtn = Instance.new("TextButton")
 espToggleBtn.Size = UDim2.new(1, -20, 0, 32)
@@ -1452,15 +1325,11 @@ end)
 local statsTimer = 0
 local frameCounter = 0
 local hakiTimer = 0
-local clickTimer = 0
-local cooldownTimer = 0
 
 RunService.RenderStepped:Connect(function(dt)
 	frameCounter += 1
 	statsTimer += dt
 	hakiTimer += dt
-	clickTimer += dt
-	cooldownTimer += dt
 
 	if statsTimer >= 1 then
 		local fps = math.floor(frameCounter / statsTimer + 0.5)
@@ -1479,16 +1348,6 @@ RunService.RenderStepped:Connect(function(dt)
 		statsLabel.Text = string.format("FPS: %d | Ping: %d ms", fps, pingMs)
 		frameCounter = 0
 		statsTimer = 0
-	end
-
-	if fastClicksActive and clickTimer >= 0.03 then
-		performFastClickR15()
-		clickTimer = 0
-	end
-
-	if noSkillCooldownActive and cooldownTimer >= 0.15 then
-		applyNoSkillCooldown()
-		cooldownTimer = 0
 	end
 
 	if hakiTimer >= 2 then
