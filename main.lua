@@ -4,6 +4,7 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local Stats = game:GetService("Stats")
 local UserInputService = game:GetService("UserInputService")
+local VirtualUser = game:GetService("VirtualUser")
 local Workspace = game:GetService("Workspace")
 
 local localPlayer = Players.LocalPlayer
@@ -21,6 +22,10 @@ if Workspace:FindFirstChild("BFVizualsArrows") then
 	Workspace:FindFirstChild("BFVizualsArrows"):Destroy()
 end
 
+if Workspace:FindFirstChild("BFVizualsWaterWalkPart") then
+	Workspace:FindFirstChild("BFVizualsWaterWalkPart"):Destroy()
+end
+
 pcall(function()
 	RunService:UnbindFromRenderStep("BFVizualsAntiShake")
 end)
@@ -32,7 +37,7 @@ local function safeSetFFlag(flagName, value)
 end
 
 -- 1. Главное окно bf vizuals
-local FULL_HEIGHT = 412
+local FULL_HEIGHT = 450
 
 local screenGui = Instance.new("ScreenGui")
 screenGui.Name = "BFVizualsHub"
@@ -123,8 +128,9 @@ hintLabel.Font = Enum.Font.Gotham
 hintLabel.TextSize = 11
 hintLabel.Parent = contentFrame
 
-local function createToggle(text, order, callback, initialState)
+local function createToggle(text, order, callback, initialState, parentContainer)
 	local state = initialState or false
+	local container = parentContainer or contentFrame
 	local btn = Instance.new("TextButton")
 	btn.LayoutOrder = order
 	btn.Size = UDim2.new(1, 0, 0, 34)
@@ -133,7 +139,7 @@ local function createToggle(text, order, callback, initialState)
 	btn.TextColor3 = state and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(220, 220, 230)
 	btn.Font = Enum.Font.GothamSemibold
 	btn.TextSize = 13
-	btn.Parent = contentFrame
+	btn.Parent = container
 
 	local corner = Instance.new("UICorner")
 	corner.CornerRadius = UDim.new(0, 8)
@@ -684,7 +690,159 @@ for lvl = 1, 4 do
 end
 
 -- ==========================================
--- 2. ОТДЕЛЬНОЕ ОКНО: ИГРОКИ, FPS И PING
+-- 2. REDZ / REDZ V2 МОДУЛЬ (AUTO HAKI, KEN, WALK ON WATER, NOCLIP, ANTI-AFK)
+-- ==========================================
+local autoHakiActive = false
+local autoKenActive = false
+local walkOnWaterActive = false
+local noClipActive = false
+local antiAfkActive = false
+
+local waterWalkPart = Instance.new("Part")
+waterWalkPart.Name = "BFVizualsWaterWalkPart"
+waterWalkPart.Size = Vector3.new(18, 1, 18)
+waterWalkPart.Transparency = 1
+waterWalkPart.Anchored = true
+waterWalkPart.CanCollide = false
+waterWalkPart.Position = Vector3.new(0, -5000, 0)
+waterWalkPart.Parent = Workspace
+
+local function triggerBusoHaki()
+	local char = localPlayer.Character
+	if not char then return end
+	if not char:FindFirstChild("HasBuso") then
+		pcall(function()
+			local remotes = game:GetService("ReplicatedStorage"):FindFirstChild("Remotes")
+			local commF = remotes and remotes:FindFirstChild("CommF_")
+			if commF then
+				commF:InvokeServer("Buso")
+			end
+		end)
+	end
+end
+
+local function triggerObservationHaki()
+	pcall(function()
+		local remotes = game:GetService("ReplicatedStorage"):FindFirstChild("Remotes")
+		local commE = remotes and remotes:FindFirstChild("CommE")
+		if commE then
+			commE:FireServer("Ken", true)
+		end
+	end)
+end
+
+local redzWindow = Instance.new("Frame")
+redzWindow.Name = "RedzHubWindow"
+redzWindow.Size = UDim2.new(0, 240, 0, 250)
+redzWindow.Position = UDim2.new(0, 25, 0.5, 232)
+redzWindow.BackgroundColor3 = Color3.fromRGB(22, 22, 28)
+redzWindow.BorderSizePixel = 0
+redzWindow.Active = true
+redzWindow.Draggable = true
+redzWindow.Visible = false
+redzWindow.Parent = screenGui
+
+local rwCorner = Instance.new("UICorner")
+rwCorner.CornerRadius = UDim.new(0, 10)
+rwCorner.Parent = redzWindow
+
+local rwStroke = Instance.new("UIStroke")
+rwStroke.Color = Color3.fromRGB(210, 65, 75)
+rwStroke.Thickness = 1.2
+rwStroke.Parent = redzWindow
+
+local rwTopBar = Instance.new("Frame")
+rwTopBar.Size = UDim2.new(1, 0, 0, 34)
+rwTopBar.BackgroundColor3 = Color3.fromRGB(34, 24, 28)
+rwTopBar.BorderSizePixel = 0
+rwTopBar.Parent = redzWindow
+
+local rwTopCorner = Instance.new("UICorner")
+rwTopCorner.CornerRadius = UDim.new(0, 10)
+rwTopCorner.Parent = rwTopBar
+
+local rwTitle = Instance.new("TextLabel")
+rwTitle.Size = UDim2.new(1, -36, 1, 0)
+rwTitle.Position = UDim2.new(0, 10, 0, 0)
+rwTitle.BackgroundTransparency = 1
+rwTitle.Text = "Redz / Redz V2"
+rwTitle.TextColor3 = Color3.fromRGB(255, 110, 120)
+rwTitle.Font = Enum.Font.GothamBold
+rwTitle.TextSize = 13
+rwTitle.TextXAlignment = Enum.TextXAlignment.Left
+rwTitle.Parent = rwTopBar
+
+local rwCloseBtn = Instance.new("TextButton")
+rwCloseBtn.Size = UDim2.new(0, 22, 0, 22)
+rwCloseBtn.Position = UDim2.new(1, -28, 0, 6)
+rwCloseBtn.BackgroundColor3 = Color3.fromRGB(55, 36, 40)
+rwCloseBtn.Text = "x"
+rwCloseBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+rwCloseBtn.Font = Enum.Font.GothamBold
+rwCloseBtn.TextSize = 13
+rwCloseBtn.Parent = rwTopBar
+
+local rwCloseCorner = Instance.new("UICorner")
+rwCloseCorner.CornerRadius = UDim.new(0, 6)
+rwCloseCorner.Parent = rwCloseBtn
+
+local rwContent = Instance.new("Frame")
+rwContent.Size = UDim2.new(1, -16, 1, -42)
+rwContent.Position = UDim2.new(0, 8, 0, 38)
+rwContent.BackgroundTransparency = 1
+rwContent.Parent = redzWindow
+
+local rwLayout = Instance.new("UIListLayout")
+rwLayout.Padding = UDim.new(0, 5)
+rwLayout.SortOrder = Enum.SortOrder.LayoutOrder
+rwLayout.Parent = rwContent
+
+createToggle("Auto Buso Haki", 1, function(enabled)
+	autoHakiActive = enabled
+	if enabled then triggerBusoHaki() end
+end, false, rwContent)
+
+createToggle("Auto Ken Haki", 2, function(enabled)
+	autoKenActive = enabled
+	if enabled then triggerObservationHaki() end
+end, false, rwContent)
+
+createToggle("Walk on Water", 3, function(enabled)
+	walkOnWaterActive = enabled
+	if not enabled then
+		waterWalkPart.CanCollide = false
+		waterWalkPart.Position = Vector3.new(0, -5000, 0)
+	end
+end, false, rwContent)
+
+createToggle("No Clip (Сквозь стены)", 4, function(enabled)
+	noClipActive = enabled
+end, false, rwContent)
+
+createToggle("Anti-AFK", 5, function(enabled)
+	antiAfkActive = enabled
+end, false, rwContent)
+
+local _, setRedzBtnState = createToggle("Redz / Redz V2 Hub", 8, function(enabled)
+	redzWindow.Visible = enabled
+end, false)
+
+rwCloseBtn.MouseButton1Click:Connect(function()
+	redzWindow.Visible = false
+	setRedzBtnState(false)
+end)
+
+localPlayer.Idled:Connect(function()
+	if antiAfkActive then
+		pcall(function()
+			VirtualUser:CaptureController()
+			VirtualUser:ClickButton2(Vector2.new())
+		end)
+	end
+end)
+
+-- ==========================================
+-- 3. ОТДЕЛЬНОЕ ОКНО: ИГРОКИ, FPS И PING
 -- ==========================================
 local playersWindow = Instance.new("Frame")
 playersWindow.Name = "PlayersWindow"
@@ -866,7 +1024,6 @@ local trackBtnCorner = Instance.new("UICorner")
 trackBtnCorner.CornerRadius = UDim.new(0, 7)
 trackBtnCorner.Parent = trackToggleBtn
 
--- Состояние ESP и трекинга стрелочек (без квадратиков: простой символ ">" / "->" в надежном шрифте)
 local currentTargetPlayer = nil
 local espHighlights = {}
 local espFolder = Instance.new("Folder")
@@ -1008,7 +1165,6 @@ scCloseBtn.MouseButton1Click:Connect(function()
 	hideArrows()
 end)
 
--- Обновление списка игроков сервера и иконок
 local playerRows = {}
 
 local function rebuildPlayerRow(plr)
@@ -1106,7 +1262,7 @@ Players.PlayerRemoving:Connect(function(plr)
 	end
 end)
 
-local _, setPlayersWinBtnState = createToggle("Окно игроков", 8, function(enabled)
+local _, setPlayersWinBtnState = createToggle("Окно игроков", 9, function(enabled)
 	playersWindow.Visible = enabled
 	if not enabled then
 		selectedCard.Visible = false
@@ -1168,10 +1324,12 @@ end)
 
 local statsTimer = 0
 local frameCounter = 0
+local hakiTimer = 0
 
 RunService.RenderStepped:Connect(function(dt)
 	frameCounter += 1
 	statsTimer += dt
+	hakiTimer += dt
 
 	if statsTimer >= 1 then
 		local fps = math.floor(frameCounter / statsTimer + 0.5)
@@ -1192,6 +1350,16 @@ RunService.RenderStepped:Connect(function(dt)
 		statsTimer = 0
 	end
 
+	if hakiTimer >= 2 then
+		if autoHakiActive then
+			triggerBusoHaki()
+		end
+		if autoKenActive then
+			triggerObservationHaki()
+		end
+		hakiTimer = 0
+	end
+
 	if zone6Active then
 		Lighting.FogStart = 1e6
 		Lighting.FogEnd = 1e6
@@ -1207,11 +1375,28 @@ RunService.RenderStepped:Connect(function(dt)
 		Lighting.ClockTime = 14
 	end
 
+	local char = localPlayer.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+
+	if walkOnWaterActive and root then
+		waterWalkPart.CanCollide = true
+		waterWalkPart.Position = Vector3.new(root.Position.X, -1.5, root.Position.Z)
+	elseif not walkOnWaterActive then
+		waterWalkPart.CanCollide = false
+	end
+
+	if noClipActive and char then
+		for _, part in ipairs(char:GetDescendants()) do
+			if part:IsA("BasePart") and part.CanCollide then
+				part.CanCollide = false
+			end
+		end
+	end
+
 	if trackEnabled and currentTargetPlayer and currentTargetPlayer.Character then
-		local myRoot = localPlayer.Character and localPlayer.Character:FindFirstChild("HumanoidRootPart")
 		local targetRoot = currentTargetPlayer.Character:FindFirstChild("HumanoidRootPart")
-		if myRoot and targetRoot then
-			local startPos = myRoot.Position + Vector3.new(0, 2.2, 0)
+		if root and targetRoot then
+			local startPos = root.Position + Vector3.new(0, 2.2, 0)
 			local endPos = targetRoot.Position + Vector3.new(0, 2.2, 0)
 			local totalDist = (endPos - startPos).Magnitude
 			local maxSpan = math.min(totalDist, 90)
@@ -1252,6 +1437,7 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
 		if not nextVis then
 			playersWindow.Visible = false
 			selectedCard.Visible = false
+			redzWindow.Visible = false
 		end
 	end
 end)
