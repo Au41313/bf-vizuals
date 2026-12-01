@@ -2,6 +2,7 @@ local CoreGui = game:GetService("CoreGui")
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
+local Stats = game:GetService("Stats")
 local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
@@ -22,8 +23,8 @@ local function safeSetFFlag(flagName, value)
 	end
 end
 
--- 1. Создаём главное окно
-local FULL_HEIGHT = 374
+-- 1. Главное окно bf vizuals
+local FULL_HEIGHT = 412
 
 local screenGui = Instance.new("ScreenGui")
 screenGui.Name = "BFVizualsHub"
@@ -55,7 +56,7 @@ stroke.Color = Color3.fromRGB(55, 55, 70)
 stroke.Thickness = 1
 stroke.Parent = mainFrame
 
--- Шапка меню
+-- Шапка главного меню
 local topBar = Instance.new("Frame")
 topBar.Name = "TopBar"
 topBar.Size = UDim2.new(1, 0, 0, 36)
@@ -92,7 +93,7 @@ local minCorner = Instance.new("UICorner")
 minCorner.CornerRadius = UDim.new(0, 6)
 minCorner.Parent = minimizeBtn
 
--- Контейнер элементов
+-- Контейнер элементов главного меню
 local contentFrame = Instance.new("Frame")
 contentFrame.Size = UDim2.new(1, -20, 1, -44)
 contentFrame.Position = UDim2.new(0, 10, 0, 40)
@@ -114,14 +115,14 @@ hintLabel.Font = Enum.Font.Gotham
 hintLabel.TextSize = 11
 hintLabel.Parent = contentFrame
 
-local function createToggle(text, order, callback)
-	local state = false
+local function createToggle(text, order, callback, initialState)
+	local state = initialState or false
 	local btn = Instance.new("TextButton")
 	btn.LayoutOrder = order
 	btn.Size = UDim2.new(1, 0, 0, 34)
-	btn.BackgroundColor3 = Color3.fromRGB(36, 36, 46)
-	btn.Text = text .. ": ВЫКЛ"
-	btn.TextColor3 = Color3.fromRGB(220, 220, 230)
+	btn.BackgroundColor3 = state and Color3.fromRGB(55, 165, 95) or Color3.fromRGB(36, 36, 46)
+	btn.Text = text .. (state and ": ВКЛ" or ": ВЫКЛ")
+	btn.TextColor3 = state and Color3.fromRGB(255, 255, 255) or Color3.fromRGB(220, 220, 230)
 	btn.Font = Enum.Font.GothamSemibold
 	btn.TextSize = 13
 	btn.Parent = contentFrame
@@ -143,13 +144,15 @@ local function createToggle(text, order, callback)
 		end
 		callback(state)
 	end)
+
+	return btn
 end
 
 -- ==========================================
--- ЛОГИКА ФУНКЦИЙ
+-- ЛОГИКА ОСНОВНЫХ ФУНКЦИЙ
 -- ==========================================
 
--- 1. Убрать туман (No Fog)
+-- 1. Убрать туман
 local noFogActive = false
 local savedAtm = {}
 local fogConnections = {}
@@ -459,7 +462,7 @@ createToggle("Убрать тени (FPS)", 5, function(enabled)
 	Lighting.GlobalShadows = not enabled
 end)
 
--- 6. PvP+ (убирает объекты без коллизии, не трогая игроков)
+-- 6. PvP+ (убирает объекты без коллизии)
 local pvpPlusActive = false
 local savedNonCollidable = {}
 
@@ -668,6 +671,435 @@ for lvl = 1, 4 do
 	end)
 end
 
+-- ==========================================
+-- 2. ОТДЕЛЬНОЕ ОКНО: ИГРОКИ, FPS И PING
+-- ==========================================
+local playersWindow = Instance.new("Frame")
+playersWindow.Name = "PlayersWindow"
+playersWindow.Size = UDim2.new(0, 275, 0, 340)
+playersWindow.Position = UDim2.new(0, 290, 0.5, -170)
+playersWindow.BackgroundColor3 = Color3.fromRGB(22, 22, 28)
+playersWindow.BorderSizePixel = 0
+playersWindow.Active = true
+playersWindow.Draggable = true
+playersWindow.Visible = true
+playersWindow.Parent = screenGui
+
+local pwCorner = Instance.new("UICorner")
+pwCorner.CornerRadius = UDim.new(0, 10)
+pwCorner.Parent = playersWindow
+
+local pwStroke = Instance.new("UIStroke")
+pwStroke.Color = Color3.fromRGB(55, 55, 70)
+pwStroke.Thickness = 1
+pwStroke.Parent = playersWindow
+
+local pwTopBar = Instance.new("Frame")
+pwTopBar.Size = UDim2.new(1, 0, 0, 38)
+pwTopBar.BackgroundColor3 = Color3.fromRGB(30, 30, 38)
+pwTopBar.BorderSizePixel = 0
+pwTopBar.Parent = playersWindow
+
+local pwTopCorner = Instance.new("UICorner")
+pwTopCorner.CornerRadius = UDim.new(0, 10)
+pwTopCorner.Parent = pwTopBar
+
+local statsLabel = Instance.new("TextLabel")
+statsLabel.Size = UDim2.new(1, -40, 1, 0)
+statsLabel.Position = UDim2.new(0, 10, 0, 0)
+statsLabel.BackgroundTransparency = 1
+statsLabel.Text = "FPS: -- | Ping: -- ms"
+statsLabel.TextColor3 = Color3.fromRGB(130, 220, 165)
+statsLabel.Font = Enum.Font.GothamBold
+statsLabel.TextSize = 12
+statsLabel.TextXAlignment = Enum.TextXAlignment.Left
+statsLabel.Parent = pwTopBar
+
+local closePlayersBtn = Instance.new("TextButton")
+closePlayersBtn.Size = UDim2.new(0, 24, 0, 24)
+closePlayersBtn.Position = UDim2.new(1, -30, 0, 7)
+closePlayersBtn.BackgroundColor3 = Color3.fromRGB(55, 38, 42)
+closePlayersBtn.Text = "×"
+closePlayersBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+closePlayersBtn.Font = Enum.Font.GothamBold
+closePlayersBtn.TextSize = 15
+closePlayersBtn.Parent = pwTopBar
+
+local closeCorner = Instance.new("UICorner")
+closeCorner.CornerRadius = UDim.new(0, 6)
+closeCorner.Parent = closePlayersBtn
+
+local playersList = Instance.new("ScrollingFrame")
+playersList.Name = "PlayersList"
+playersList.Size = UDim2.new(1, -16, 1, -48)
+playersList.Position = UDim2.new(0, 8, 0, 42)
+playersList.BackgroundTransparency = 1
+playersList.BorderSizePixel = 0
+playersList.ScrollBarThickness = 4
+playersList.CanvasSize = UDim2.new(0, 0, 0, 0)
+playersList.AutomaticCanvasSize = Enum.AutomaticSize.Y
+playersList.Parent = playersWindow
+
+local playersLayout = Instance.new("UIListLayout")
+playersLayout.Padding = UDim.new(0, 5)
+playersLayout.SortOrder = Enum.SortOrder.Name
+playersLayout.Parent = playersList
+
+-- Карточка выбранного игрока (ESP + цвет + Отследить стрелочками)
+local selectedCard = Instance.new("Frame")
+selectedCard.Name = "SelectedPlayerCard"
+selectedCard.Size = UDim2.new(0, 235, 0, 162)
+selectedCard.Position = UDim2.new(0, 575, 0.5, -81)
+selectedCard.BackgroundColor3 = Color3.fromRGB(24, 24, 32)
+selectedCard.BorderSizePixel = 0
+selectedCard.Active = true
+selectedCard.Draggable = true
+selectedCard.Visible = false
+selectedCard.Parent = screenGui
+
+local scCorner = Instance.new("UICorner")
+scCorner.CornerRadius = UDim.new(0, 10)
+scCorner.Parent = selectedCard
+
+local scStroke = Instance.new("UIStroke")
+scStroke.Color = Color3.fromRGB(80, 120, 220)
+scStroke.Thickness = 1.2
+scStroke.Parent = selectedCard
+
+local scTitle = Instance.new("TextLabel")
+scTitle.Size = UDim2.new(1, -34, 0, 28)
+scTitle.Position = UDim2.new(0, 10, 0, 4)
+scTitle.BackgroundTransparency = 1
+scTitle.Text = "Игрок"
+scTitle.TextColor3 = Color3.fromRGB(245, 245, 255)
+scTitle.Font = Enum.Font.GothamBold
+scTitle.TextSize = 13
+scTitle.TextXAlignment = Enum.TextXAlignment.Left
+scTitle.TextTruncate = Enum.TextTruncate.AtEnd
+scTitle.Parent = selectedCard
+
+local scCloseBtn = Instance.new("TextButton")
+scCloseBtn.Size = UDim2.new(0, 22, 0, 22)
+scCloseBtn.Position = UDim2.new(1, -28, 0, 7)
+scCloseBtn.BackgroundColor3 = Color3.fromRGB(50, 38, 42)
+scCloseBtn.Text = "×"
+scCloseBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+scCloseBtn.Font = Enum.Font.GothamBold
+scCloseBtn.TextSize = 14
+scCloseBtn.Parent = selectedCard
+
+local scCloseCorner = Instance.new("UICorner")
+scCloseCorner.CornerRadius = UDim.new(0, 6)
+scCloseCorner.Parent = scCloseBtn
+
+local espToggleBtn = Instance.new("TextButton")
+espToggleBtn.Size = UDim2.new(1, -20, 0, 32)
+espToggleBtn.Position = UDim2.new(0, 10, 0, 36)
+espToggleBtn.BackgroundColor3 = Color3.fromRGB(38, 38, 50)
+espToggleBtn.Text = "ESP (Обводка): ВЫКЛ"
+espToggleBtn.TextColor3 = Color3.fromRGB(230, 230, 240)
+espToggleBtn.Font = Enum.Font.GothamSemibold
+espToggleBtn.TextSize = 12
+espToggleBtn.Parent = selectedCard
+
+local espBtnCorner = Instance.new("UICorner")
+espBtnCorner.CornerRadius = UDim.new(0, 7)
+espBtnCorner.Parent = espToggleBtn
+
+-- Палитра цветов ESP
+local espColors = {
+	Color3.fromRGB(255, 65, 65),   -- Красный
+	Color3.fromRGB(65, 185, 255),  -- Голубой
+	Color3.fromRGB(70, 225, 115),  -- Зелёный
+	Color3.fromRGB(255, 205, 55),  -- Жёлтый
+	Color3.fromRGB(190, 85, 255)   -- Фиолетовый
+}
+local selectedColorIndex = 1
+
+local colorRow = Instance.new("Frame")
+colorRow.Size = UDim2.new(1, -20, 0, 24)
+colorRow.Position = UDim2.new(0, 10, 0, 74)
+colorRow.BackgroundTransparency = 1
+colorRow.Parent = selectedCard
+
+local colorButtons = {}
+for idx, col in ipairs(espColors) do
+	local cBtn = Instance.new("TextButton")
+	cBtn.Size = UDim2.new(0.18, 0, 1, 0)
+	cBtn.Position = UDim2.new((idx - 1) * 0.205, 0, 0, 0)
+	cBtn.BackgroundColor3 = col
+	cBtn.Text = (idx == selectedColorIndex) and "✓" or ""
+	cBtn.TextColor3 = Color3.fromRGB(15, 15, 20)
+	cBtn.Font = Enum.Font.GothamBold
+	cBtn.TextSize = 13
+	cBtn.Parent = colorRow
+
+	local cCorner = Instance.new("UICorner")
+	cCorner.CornerRadius = UDim.new(0, 5)
+	cCorner.Parent = cBtn
+
+	colorButtons[idx] = cBtn
+end
+
+local trackToggleBtn = Instance.new("TextButton")
+trackToggleBtn.Size = UDim2.new(1, -20, 0, 32)
+trackToggleBtn.Position = UDim2.new(0, 10, 0, 106)
+trackToggleBtn.BackgroundColor3 = Color3.fromRGB(38, 38, 50)
+trackToggleBtn.Text = "Отследить (Стрелки): ВЫКЛ"
+trackToggleBtn.TextColor3 = Color3.fromRGB(230, 230, 240)
+trackToggleBtn.Font = Enum.Font.GothamSemibold
+trackToggleBtn.TextSize = 12
+trackToggleBtn.Parent = selectedCard
+
+local trackBtnCorner = Instance.new("UICorner")
+trackBtnCorner.CornerRadius = UDim.new(0, 7)
+trackBtnCorner.Parent = trackToggleBtn
+
+-- Состояние ESP и трекинга стрелочек
+local currentTargetPlayer = nil
+local espHighlights = {} -- [Player] = {Highlight = ..., Color = ...}
+local trackEnabled = false
+local arrowFolder = Instance.new("Folder")
+arrowFolder.Name = "BFVizualsArrows"
+arrowFolder.Parent = Workspace
+
+local ARROW_COUNT = 8
+local arrowParts = {}
+local arrowLabels = {}
+
+for i = 1, ARROW_COUNT do
+	local part = Instance.new("Part")
+	part.Name = "ArrowStep_" .. i
+	part.Size = Vector3.new(0.5, 0.5, 0.5)
+	part.Transparency = 1
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.Parent = arrowFolder
+
+	local bGui = Instance.new("BillboardGui")
+	bGui.Size = UDim2.new(0, 46, 0, 46)
+	bGui.AlwaysOnTop = true
+	bGui.Parent = part
+
+	local lbl = Instance.new("TextLabel")
+	lbl.Size = UDim2.new(1, 0, 1, 0)
+	lbl.BackgroundTransparency = 1
+	lbl.Text = "➤"
+	lbl.TextColor3 = Color3.fromRGB(255, 205, 55)
+	lbl.TextStrokeTransparency = 0.2
+	lbl.Font = Enum.Font.GothamBold
+	lbl.TextSize = 26
+	lbl.Parent = bGui
+
+	arrowParts[i] = part
+	arrowLabels[i] = lbl
+end
+
+local function hideArrows()
+	for i = 1, ARROW_COUNT do
+		arrowParts[i].CFrame = CFrame.new(0, -5000, 0)
+	end
+end
+
+local function removeEspForPlayer(plr)
+	local data = espHighlights[plr]
+	if data then
+		if data.Highlight and data.Highlight.Parent then
+			data.Highlight:Destroy()
+		end
+		espHighlights[plr] = nil
+	end
+end
+
+local function applyEspForPlayer(plr, enabled, color)
+	if not plr or plr == localPlayer then return end
+	if enabled then
+		removeEspForPlayer(plr)
+		local hl = Instance.new("Highlight")
+		hl.Name = "BFVizuals_ESP_" .. plr.Name
+		hl.Adornee = plr.Character
+		hl.FillColor = color
+		hl.FillTransparency = 0.65
+		hl.OutlineColor = color
+		hl.OutlineTransparency = 0
+		hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+		hl.Parent = targetParent
+
+		espHighlights[plr] = {
+			Highlight = hl,
+			Color = color
+		}
+	else
+		removeEspForPlayer(plr)
+	end
+end
+
+local function refreshSelectedCardUI()
+	if not currentTargetPlayer then
+		selectedCard.Visible = false
+		return
+	end
+	scTitle.Text = currentTargetPlayer.DisplayName .. " (@" .. currentTargetPlayer.Name .. ")"
+	local activeEsp = espHighlights[currentTargetPlayer] ~= nil
+	local activeCol = activeEsp and espHighlights[currentTargetPlayer].Color or espColors[selectedColorIndex]
+
+	espToggleBtn.Text = activeEsp and "ESP (Обводка): ВКЛ" or "ESP (Обводка): ВЫКЛ"
+	espToggleBtn.BackgroundColor3 = activeEsp and Color3.fromRGB(55, 165, 95) or Color3.fromRGB(38, 38, 50)
+
+	trackToggleBtn.Text = trackEnabled and "Отследить (Стрелки): ВКЛ" or "Отследить (Стрелки): ВЫКЛ"
+	trackToggleBtn.BackgroundColor3 = trackEnabled and Color3.fromRGB(55, 165, 95) or Color3.fromRGB(38, 38, 50)
+
+	for idx, col in ipairs(espColors) do
+		colorButtons[idx].Text = (col == activeCol) and "✓" or ""
+	end
+end
+
+espToggleBtn.MouseButton1Click:Connect(function()
+	if not currentTargetPlayer then return end
+	local isOn = espHighlights[currentTargetPlayer] ~= nil
+	applyEspForPlayer(currentTargetPlayer, not isOn, espColors[selectedColorIndex])
+	refreshSelectedCardUI()
+end)
+
+for idx, col in ipairs(espColors) do
+	colorButtons[idx].MouseButton1Click:Connect(function()
+		selectedColorIndex = idx
+		for i, lbl in ipairs(arrowLabels) do
+			lbl.TextColor3 = col
+		end
+		if currentTargetPlayer and espHighlights[currentTargetPlayer] then
+			applyEspForPlayer(currentTargetPlayer, true, col)
+		end
+		refreshSelectedCardUI()
+	end)
+end
+
+trackToggleBtn.MouseButton1Click:Connect(function()
+	if not currentTargetPlayer then return end
+	trackEnabled = not trackEnabled
+	if not trackEnabled then
+		hideArrows()
+	end
+	refreshSelectedCardUI()
+end)
+
+scCloseBtn.MouseButton1Click:Connect(function()
+	selectedCard.Visible = false
+	currentTargetPlayer = nil
+	trackEnabled = false
+	hideArrows()
+end)
+
+-- Обновление списка игроков сервера и иконок
+local playerRows = {}
+
+local function rebuildPlayerRow(plr)
+	if plr == localPlayer then return end
+	if playerRows[plr] then
+		playerRows[plr]:Destroy()
+		playerRows[plr] = nil
+	end
+
+	local row = Instance.new("TextButton")
+	row.Name = plr.Name
+	row.Size = UDim2.new(1, 0, 0, 38)
+	row.BackgroundColor3 = Color3.fromRGB(34, 34, 44)
+	row.Text = ""
+	row.AutoButtonColor = true
+	row.Parent = playersList
+
+	local rCorner = Instance.new("UICorner")
+	rCorner.CornerRadius = UDim.new(0, 7)
+	rCorner.Parent = row
+
+	local avatar = Instance.new("ImageLabel")
+	avatar.Size = UDim2.new(0, 28, 0, 28)
+	avatar.Position = UDim2.new(0, 5, 0, 5)
+	avatar.BackgroundColor3 = Color3.fromRGB(24, 24, 32)
+	avatar.Image = ""
+	avatar.Parent = row
+
+	local avCorner = Instance.new("UICorner")
+	avCorner.CornerRadius = UDim.new(1, 0)
+	avCorner.Parent = avatar
+
+	task.spawn(function()
+		local ok, content = pcall(function()
+			return Players:GetUserThumbnailAsync(plr.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size48x48)
+		end)
+		if ok and content and avatar and avatar.Parent then
+			avatar.Image = content
+		end
+	end)
+
+	local nameLbl = Instance.new("TextLabel")
+	nameLbl.Size = UDim2.new(1, -42, 1, 0)
+	nameLbl.Position = UDim2.new(0, 39, 0, 0)
+	nameLbl.BackgroundTransparency = 1
+	nameLbl.Text = plr.DisplayName .. " (@" .. plr.Name .. ")"
+	nameLbl.TextColor3 = Color3.fromRGB(235, 235, 245)
+	nameLbl.Font = Enum.Font.GothamSemibold
+	nameLbl.TextSize = 12
+	nameLbl.TextXAlignment = Enum.TextXAlignment.Left
+	nameLbl.TextTruncate = Enum.TextTruncate.AtEnd
+	nameLbl.Parent = row
+
+	row.MouseButton1Click:Connect(function()
+		currentTargetPlayer = plr
+		selectedCard.Visible = true
+		refreshSelectedCardUI()
+	end)
+
+	plr.CharacterAdded:Connect(function(newChar)
+		if espHighlights[plr] then
+			espHighlights[plr].Highlight.Adornee = newChar
+		end
+	end)
+
+	playerRows[plr] = row
+end
+
+for _, plr in ipairs(Players:GetPlayers()) do
+	rebuildPlayerRow(plr)
+end
+
+Players.PlayerAdded:Connect(rebuildPlayerRow)
+Players.PlayerRemoving:Connect(function(plr)
+	if playerRows[plr] then
+		playerRows[plr]:Destroy()
+		playerRows[plr] = nil
+	end
+	removeEspForPlayer(plr)
+	if currentTargetPlayer == plr then
+		currentTargetPlayer = nil
+		selectedCard.Visible = false
+		trackEnabled = false
+		hideArrows()
+	end
+end)
+
+-- Кнопка открытия/скрытия окна игроков в главном меню
+local playersWinBtn = createToggle("Окно игроков", 8, function(enabled)
+	playersWindow.Visible = enabled
+	if not enabled then
+		selectedCard.Visible = false
+	end
+end, true)
+
+closePlayersBtn.MouseButton1Click:Connect(function()
+	playersWindow.Visible = false
+	selectedCard.Visible = false
+	playersWinBtn.Text = "Окно игроков: ВЫКЛ"
+	playersWinBtn.BackgroundColor3 = Color3.fromRGB(36, 36, 46)
+	playersWinBtn.TextColor3 = Color3.fromRGB(220, 220, 230)
+end)
+
+-- ==========================================
+-- СОБЫТИЯ И ЦИКЛЫ (БЕЗ НАГРУЗКИ НА FPS)
+-- ==========================================
+
 Workspace.DescendantAdded:Connect(function(obj)
 	if noVfxActive and isVfx(obj) then
 		if savedVfx[obj] == nil then savedVfx[obj] = obj.Enabled end
@@ -711,7 +1143,32 @@ RunService:BindToRenderStep("BFVizualsAntiShake", Enum.RenderPriority.Camera.Val
 	end
 end)
 
-RunService.RenderStepped:Connect(function()
+local statsTimer = 0
+local frameCounter = 0
+
+RunService.RenderStepped:Connect(function(dt)
+	frameCounter += 1
+	statsTimer += dt
+
+	if statsTimer >= 1 then
+		local fps = math.floor(frameCounter / statsTimer + 0.5)
+		local pingMs = 0
+		pcall(function()
+			local pingItem = Stats.Network.ServerStatsItem["Data Ping"]
+			if pingItem then
+				pingMs = math.floor(pingItem:GetValue() + 0.5)
+			end
+		end)
+		if pingMs == 0 and localPlayer.GetNetworkPing then
+			pcall(function()
+				pingMs = math.floor(localPlayer:GetNetworkPing() * 1000 + 0.5)
+			end)
+		end
+		statsLabel.Text = string.format("FPS: %d | Ping: %d ms", fps, pingMs)
+		frameCounter = 0
+		statsTimer = 0
+	end
+
 	if zone6Active then
 		Lighting.FogStart = 1e6
 		Lighting.FogEnd = 1e6
@@ -719,11 +1176,35 @@ RunService.RenderStepped:Connect(function()
 		Lighting.OutdoorAmbient = Color3.fromRGB(185, 185, 195)
 		Lighting.Brightness = 2
 	end
+
 	if fullbrightActive then
 		Lighting.Ambient = Color3.fromRGB(200, 200, 200)
 		Lighting.OutdoorAmbient = Color3.fromRGB(200, 200, 200)
 		Lighting.Brightness = 2
 		Lighting.ClockTime = 14
+	end
+
+	-- Обновление пути из стрелочек до выбранного игрока
+	if trackEnabled and currentTargetPlayer and currentTargetPlayer.Character then
+		local myRoot = localPlayer.Character and localPlayer.Character:FindFirstChild("HumanoidRootPart")
+		local targetRoot = currentTargetPlayer.Character:FindFirstChild("HumanoidRootPart")
+		if myRoot and targetRoot then
+			local startPos = myRoot.Position + Vector3.new(0, 2.2, 0)
+			local endPos = targetRoot.Position + Vector3.new(0, 2.2, 0)
+			local totalDist = (endPos - startPos).Magnitude
+			local maxSpan = math.min(totalDist, 90)
+			local dir = totalDist > 0.1 and (endPos - startPos).Unit or Vector3.new(0, 0, -1)
+
+			for i = 1, ARROW_COUNT do
+				local frac = i / (ARROW_COUNT + 1)
+				local stepPos = startPos + dir * (maxSpan * frac)
+				arrowParts[i].CFrame = CFrame.lookAt(stepPos, stepPos + dir)
+			end
+		else
+			hideArrows()
+		end
+	elseif not trackEnabled then
+		hideArrows()
 	end
 end)
 
@@ -744,6 +1225,11 @@ end)
 
 UserInputService.InputBegan:Connect(function(input, gameProcessed)
 	if not gameProcessed and input.KeyCode == Enum.KeyCode.G then
-		mainFrame.Visible = not mainFrame.Visible
+		local nextVis = not mainFrame.Visible
+		mainFrame.Visible = nextVis
+		if not nextVis then
+			playersWindow.Visible = false
+			selectedCard.Visible = false
+		end
 	end
 end)
